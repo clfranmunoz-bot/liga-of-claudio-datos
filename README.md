@@ -19,7 +19,7 @@ Solo Python estándar. Pruebas: `python3 -m unittest`.
 
 ## Activar LAS, Norteamérica y Corea
 
-1. En https://developer.riotgames.com, con una cuenta de Riot: «Register Product» → proyecto **personal**. La clave que aparece al entrar no sirve: vence a las 24 horas.
+1. En https://developer.riotgames.com, con una cuenta de Riot: «Register Product» → proyecto **personal**. La clave que aparece al entrar no sirve: vence a las 24 horas. En la descripción, contar que los porcentajes, sin datos de jugadores, se publican en este repo y que los de China no salen de Riot.
 2. En este repo: Settings → Secrets and variables → Actions → New repository secret. Nombre `RIOT_API_KEY`, valor la clave. Nunca en el código, en la app ni en un chat.
 3. Actions → «LAS, NA y KR» → «Run workflow». Dura hasta 5 h 30 y después corre sola.
 4. El resumen de cada corrida dice cuántas partidas lleva cada región. Si dice «revisa el secreto», la clave está mala.
