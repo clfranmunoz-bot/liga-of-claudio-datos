@@ -1,0 +1,29 @@
+# Datos de matchups de LOC
+
+Porcentaje de victoria de cada campeón contra los rivales de su línea y con los aliados de las
+otras, por región, en partidas clasificatorias solo/dúo de Esmeralda o más. Lo lee la app LOC.
+Solo Python estándar. Pruebas: `python3 -m unittest`.
+
+| Carpeta | Región | De dónde sale | Cuándo |
+|---|---|---|---|
+| `publico/las`, `publico/na` | LAS, Norteamérica | API de Riot (`matchups.py americas`) | dos veces al día |
+| `publico/kr` | Corea | API de Riot (`matchups.py asia`) | dos veces al día |
+| `publico/cn` | China | lo que publica a diario [101.qq.com](https://101.qq.com), de Tencent (`china.py`) | una vez al día |
+
+- `matchups.json`: `{origen, parche, partidas, totales: {TOP: {campeón: [partidas, victorias]}}, lineas: {TOP: {campeón: {rival: […]}}}, duos: {'TOP-JUNGLE': {top: {jungla: […]}}}}`. Campeón = `key` numérico de Data Dragon.
+- `ultimo.json`: `{parche, partidas, archivo, generado}`, para saber si hay algo nuevo sin bajar el resto.
+- Solo van cruces con 100 partidas o más, dúos con 200, y las líneas donde el campeón juega 1 de cada 10 de sus partidas.
+- LAS, Norteamérica y Corea se publican al juntar 90.000 partidas. Si el parche nuevo no las tiene, se le suman los anteriores (hasta tres). Mientras tanto la app muestra las de Europa.
+- China publica solo los cinco rivales que más le ganan y los cinco a los que más les gana cada campeón. Con los que salen desde el otro lado quedan unos 14 por campeón.
+- Los conteos crudos y los ids de las partidas ya vistas van en las ramas `estado-americas` y `estado-asia`, de un solo commit que se reemplaza. No se guarda ningún jugador.
+
+## Activar LAS, Norteamérica y Corea
+
+1. En https://developer.riotgames.com, con una cuenta de Riot: «Register Product» → proyecto **personal**. La clave que aparece al entrar no sirve: vence a las 24 horas.
+2. En este repo: Settings → Secrets and variables → Actions → New repository secret. Nombre `RIOT_API_KEY`, valor la clave. Nunca en el código, en la app ni en un chat.
+3. Actions → «LAS, NA y KR» → «Run workflow». Dura hasta 5 h 30 y después corre sola.
+4. El resumen de cada corrida dice cuántas partidas lleva cada región. Si dice «revisa el secreto», la clave está mala.
+
+LOC isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone
+officially involved in producing or managing Riot Games properties. Riot Games, and all associated
+properties are trademarks or registered trademarks of Riot Games, Inc.

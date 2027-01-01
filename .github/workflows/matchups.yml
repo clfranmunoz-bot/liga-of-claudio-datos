@@ -1,0 +1,40 @@
+# Dos veces al día suma partidas de LAS, Norteamérica y Corea y publica publico/ en este repo.
+name: LAS, NA y KR
+
+on:
+  schedule:
+    - cron: '17 8,20 * * *'  # 05:17 y 17:17 en Chile
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  riot:
+    strategy:
+      fail-fast: false
+      matrix:
+        grupo: [americas, asia]  # el límite de la clave es por servidor: uno no le quita al otro
+    # Que dos corridas del mismo grupo no se crucen (doble uso de la clave).
+    concurrency: riot-${{ matrix.grupo }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # Lo ya contado, en una rama de un solo commit que se reemplaza: si se sumara al historial, el repo crecería gigas al año.
+      - uses: actions/checkout@v5
+        with:
+          ref: estado-${{ matrix.grupo }}
+          path: estado
+      - run: python3 -B -m unittest  # -B: sin __pycache__ que se cuele en el commit
+      - id: juntar
+        run: python3 -B matchups.py ${{ matrix.grupo }}
+        timeout-minutes: 345  # el script corta a las 5 h 30; Actions mata a las 6 h
+        env:
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+      # Aunque el script falle a medias, lo guardado se sube.
+      - if: always() && steps.juntar.outcome != 'skipped'
+        run: |
+          ./subir.sh
+          cd estado
+          git add -A
+          git diff --cached --quiet || { git commit -q --amend -m 'Conteos y partidas ya vistas' && git push -q --force origin HEAD:estado-${{ matrix.grupo }}; }
