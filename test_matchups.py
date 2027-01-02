@@ -41,8 +41,7 @@ class Agregacion(unittest.TestCase):
         self.assertEqual(e['lineas']['TOP']['86']['266'], [1, 0])
         self.assertEqual(e['lineas']['UTILITY']['89']['412'], [1, 0])
         # Filo repetido en dos ranuras cuenta una vez; Doran, botas y abalorio no son completos.
-        self.assertEqual(e['items']['266'], {'3031': [1, 1]})
-        self.assertEqual(e['items']['86'], {'3031': [1, 0]})
+        self.assertEqual(e['items']['TOP'], {'266': {'0': [1, 1], '3031': [1, 1]}, '86': {'0': [1, 0], '3031': [1, 0]}})
         # Dúos: los 10 pares de cada equipo, sin cruzar equipos.
         self.assertEqual(len(e['duos']), 10)
         self.assertEqual(e['duos']['BOTTOM-UTILITY'], {'222': {'412': [1, 1]}, '51': {'89': [1, 0]}})
@@ -121,6 +120,30 @@ class Items(unittest.TestCase):
             '3869': {'from': ['3867'], 'maps': rift},                               # soporte final
         }
         self.assertEqual(m.items_completos({'data': d}), {3031, 3869})
+
+    def test_los_mas_usados_por_linea(self):
+        def e(p, n, items):
+            return {**estado(), 'parche': p, 'partidas': n, 'items': items,
+                    'lineas': {'TOP': {'1': {'2': [900, 450]}}, 'MIDDLE': {'1': {'2': [150, 80]}, '2': {'1': [99, 50]}}, 'BOTTOM': {'1': {'2': [50, 20]}}}}
+        suyos = {'TOP': {'1': {'0': [900, 450], '10': [90, 50], '11': [89, 50], '12': [800, 400]}},
+                 'MIDDLE': {'1': {'0': [150, 80], '12': [150, 80]}, '2': {'0': [99, 50], '12': [99, 50]}}, 'BOTTOM': {'1': {'0': [50, 20]}}}
+        # Del 16.24 entran las dos regiones aunque con una alcance; el 16.9 es más viejo y no hace falta.
+        r = m.armar_items([e('16.9', 5, suyos), e('16.24', m.ITEMS, suyos), e('16.24', 7, {})])
+        self.assertEqual(r['origen'], '10.007 partidas clasificatorias de LAS, Norteamérica y Corea (Esmeralda o más), parche 16.24')
+        # Fuera: el ítem de menos de 1 de cada 10, el que juntó 99 partidas y la línea que casi no juega.
+        self.assertEqual(r['items'], {'TOP': {'1': [900, {'12': 800, '10': 90}]}, 'MIDDLE': {'1': [150, {'12': 150}]}})
+        self.assertEqual(list(r['items']['TOP']['1'][1]), ['12', '10'])
+        self.assertIsNone(m.armar_items([e('16.24', 5, suyos)]))
+
+    def test_rescata_los_que_no_decian_la_linea(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(m, 'AQUI', Path(tmp)):
+            lineas = {'TOP': {'1': {'2': [95, 40]}, '3': {'2': [50, 20]}}, 'MIDDLE': {'1': {'2': [5, 1]}, '3': {'2': [50, 30]}}}
+            m.guardar('las', {**estado(), 'lineas': lineas, 'items': {'1': {'10': [60, 30]}, '3': {'10': [60, 30]}}})
+            e = m.cargar('las', '16.23')
+            # El 1 juega solo top (5 de 100 en otra); el 3 juega dos y no se sabe de cuál es.
+            self.assertEqual(e['items'], {'TOP': {'1': {'0': [100, 41], '10': [60, 30]}}})
+            m.guardar('las', e)
+            self.assertEqual(m.cargar('las', '16.23')['items'], e['items'])
 
 
 class Limitador(unittest.TestCase):
@@ -238,6 +261,10 @@ class Proceso(unittest.TestCase):
             m.main('americas')
             self.assertFalse(any(u.endswith('X_3') for u in pedidas))
             self.assertEqual(m.cargar('las', '16.23')['partidas'], 1)
+            # El trabajo que sigue, con lo que dejó este.
+            with mock.patch.multiple(m, ITEMS=2, CRUCE=2):
+                m.publicar_items()
+            self.assertEqual(json.loads((Path(tmp) / 'publico' / 'items.json').read_text(encoding='utf-8'))['items']['TOP']['266'], [2, {'3031': 2}])
 
     def test_pocas_partidas_quedan_guardadas_sin_publicar(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(m, 'AQUI', Path(tmp)), \

@@ -43,3 +43,19 @@ jobs:
           cd estado
           git add -A
           git diff --cached --quiet || { git commit -q --amend -m 'Conteos y partidas ya vistas' && git push -q --force origin HEAD:estado-${{ matrix.grupo }}; }
+
+  # Los ítems suman las tres regiones: va al final, con lo que dejaron los dos grupos en sus ramas.
+  items:
+    needs: riot
+    if: always()  # aunque un grupo falle, sirve lo ya guardado
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          for g in americas asia; do
+            git fetch -q --depth=1 origin estado-$g
+            mkdir -p estado
+            git archive FETCH_HEAD | tar x -C estado
+          done
+          python3 -B matchups.py items
+          ./subir.sh

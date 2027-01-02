@@ -1,17 +1,20 @@
 # Datos de matchups de LOC
 
 Porcentaje de victoria de cada campeón contra los rivales de su línea y con los aliados de las
-otras, por región, en partidas clasificatorias solo/dúo de Esmeralda o más. Lo lee la app LOC.
+otras, por región, y los ítems que más compra, en partidas clasificatorias solo/dúo de Esmeralda o más.
+Lo lee la app LOC.
 Solo Python estándar. Pruebas: `python3 -m unittest`.
 
 | Carpeta | Región | De dónde sale | Cuándo |
 |---|---|---|---|
 | `publico/las`, `publico/na` | LAS, Norteamérica | API de Riot (`matchups.py americas`) | dos veces al día |
 | `publico/kr` | Corea | API de Riot (`matchups.py asia`) | dos veces al día |
+| `publico/items.json` | LAS, Norteamérica y Corea juntas | lo que dejan los dos anteriores (`matchups.py items`) | al final de cada pasada |
 | `publico/cn` | China | lo que publica a diario [101.qq.com](https://101.qq.com), de Tencent (`china.py`) | en pausa |
 
 - `matchups.json`: `{origen, parche, partidas, totales: {TOP: {campeón: [partidas, victorias]}}, lineas: {TOP: {campeón: {rival: […]}}}, duos: {'TOP-JUNGLE': {top: {jungla: […]}}}}`. Campeón = `key` numérico de Data Dragon.
 - `ultimo.json`: `{parche, partidas, archivo, generado}`, para saber si hay algo nuevo sin bajar el resto.
+- `items.json`: `{origen, items: {TOP: {campeón: [partidas, {ítem: partidas}]}}}`, lo que tenían al terminar, del más usado al menos. Solo ítems completos, sin botas, que lleva al menos 1 de cada 10, y líneas con 100 partidas. Se publica desde 10.000 partidas en total. Sin % de victoria: el que va ganando alcanza a comprar más.
 - Solo van cruces con 100 partidas o más, dúos con 200, y las líneas donde el campeón juega 1 de cada 10 de sus partidas.
 - LAS, Norteamérica y Corea se publican al juntar 90.000 partidas. Si el parche nuevo no las tiene, se le suman los anteriores (hasta tres). Mientras tanto la app muestra las de Europa.
 - **China está en pausa desde el 1-ene-2027:** las políticas de Riot prohíben sacar datos de direcciones sin documentar. Se le preguntó a Riot en la solicitud de la clave; sin su permiso no se reactiva.

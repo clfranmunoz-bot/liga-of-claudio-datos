@@ -2,8 +2,10 @@
 otra línea) de LAS, Norteamérica y Corea, con partidas clasificatorias solo/dúo de Esmeralda o
 más de la API de Riot. Suma día a día en estado/{región}/{parche}.json y publica en
 publico/{región}/. China va en china.py: no está en esa API.
+Con «items», los ítems que más compra cada campeón por línea, de todas las regiones juntas: publico/items.json.
 
 Uso: RIOT_API_KEY=... python3 matchups.py americas|asia   (solo biblioteca estándar)
+     python3 matchups.py items   (sin clave ni red: lee estado/)
 """
 import http.client
 import itertools
@@ -44,6 +46,8 @@ POR_JUGADOR = 20  # últimas partidas por jugador: más jugadores distintos por 
 # no las junta se le suman los anteriores, y si ni así alcanza no se publica: la app sigue con Europa.
 MINIMO = 90000
 PARCHES = 3  # los que se guardan para eso
+# Los ítems piden mucho menos que los cruces: con 10.000, hasta el campeón menos jugado pasa de 90.
+ITEMS = 10000
 
 
 def parche(version):
@@ -82,15 +86,14 @@ def agregar(e, partida, completos):
     por_linea = {}
     for j in info['participants']:
         por_linea.setdefault(j['teamPosition'], []).append(j)
-        campeon = e['items'].setdefault(str(j['championId']), {})
-        # Un set para no contar dos veces el mismo ítem.
-        for item in {j['item%d' % n] for n in range(7)} & completos:
-            sumar(campeon, str(item), j['win'])
     for pos in LINEAS:
         js = por_linea.get(pos, [])
         if len(js) == 2 and js[0]['teamId'] != js[1]['teamId']:
             for yo, rival in (js, js[::-1]):
                 sumar(e['lineas'].setdefault(pos, {}).setdefault(str(yo['championId']), {}), str(rival['championId']), yo['win'])
+                # El '0' son todas sus partidas. Un set para no contar dos veces el mismo ítem.
+                for item in {0} | {yo['item%d' % n] for n in range(7)} & completos:
+                    sumar(e['items'].setdefault(pos, {}).setdefault(str(yo['championId']), {}), str(item), yo['win'])
     # Dúos del mismo equipo, una vez por par de líneas ('TOP-JUNGLE': {top: {jungla: …}}).
     # ponytail: pares, no equipos de 5: un equipo exacto casi nunca se repite; la app arma la composición con los pares.
     for a, b in itertools.combinations(LINEAS, 2):
@@ -101,13 +104,23 @@ def agregar(e, partida, completos):
     return True
 
 
-def con_reglas(totales, lineas, duos):
-    """Los tres conteos sin las líneas donde el campeón casi no juega ni los pares con pocas partidas."""
+def sumar_rivales(lineas):
+    """{línea: {campeón: [partidas, victorias]}} desde los cruces."""
+    return {l: {c: [sum(x[i] for x in xs.values()) for i in (0, 1)] for c, xs in cs.items()} for l, cs in lineas.items()}
+
+
+def que_juega(totales):
+    """Pares (línea, campeón) sin las líneas donde casi no juega."""
     suma = {}
     for cs in totales.values():
         for c, (n, _) in cs.items():
             suma[c] = suma.get(c, 0) + n
-    juega = {(l, c) for l, cs in totales.items() for c, (n, _) in cs.items() if n >= PARTE * suma[c]}
+    return {(l, c) for l, cs in totales.items() for c, (n, _) in cs.items() if n >= PARTE * suma[c]}
+
+
+def con_reglas(totales, lineas, duos):
+    """Los tres conteos sin las líneas donde el campeón casi no juega ni los pares con pocas partidas."""
+    juega = que_juega(totales)
 
     def filtrar(d, minimo):
         r = {}
@@ -141,6 +154,11 @@ def miles(n):
     return f'{n:,}'.replace(',', '.')
 
 
+def en_parches(estados):
+    parches = list(dict.fromkeys(e['parche'] for e in estados))
+    return ('parches ' if len(parches) > 1 else 'parche ') + ' + '.join(parches)
+
+
 def armar(estados, nombre):
     """Lo que lee la app, con los parches justos (del más nuevo al más viejo) para llegar a MINIMO; None si no alcanzan."""
     usados, n = [], 0
@@ -151,10 +169,38 @@ def armar(estados, nombre):
     if n < MINIMO:
         return None
     lineas = juntar(usados, 'lineas')
-    totales = {l: {c: [sum(x[i] for x in xs.values()) for i in (0, 1)] for c, xs in cs.items()} for l, cs in lineas.items()}
-    parches = ('parches ' if len(usados) > 1 else 'parche ') + ' + '.join(e['parche'] for e in usados)
-    return {'origen': f'{miles(n)} partidas clasificatorias de {nombre} (Esmeralda o más), {parches}. Solo cruces con {CRUCE} partidas o más.',
+    totales = sumar_rivales(lineas)
+    return {'origen': f'{miles(n)} partidas clasificatorias de {nombre} (Esmeralda o más), {en_parches(usados)}. Solo cruces con {CRUCE} partidas o más.',
             'parche': usados[0]['parche'], 'partidas': n, **con_reglas(totales, lineas, juntar(usados, 'duos'))}
+
+
+def armar_items(estados):
+    """Lo que tenía cada campeón al terminar, {línea: {campeón: [partidas, {ítem: partidas}]}}, del más usado al menos;
+    con los parches justos para llegar a ITEMS y None si no alcanzan. Sin victorias: el que va ganando alcanza a comprar
+    más, así que todo ítem caro «gana»."""
+    usados, n = [], 0
+    for e in sorted(estados, key=lambda e: parche(e['parche']), reverse=True):
+        if n < ITEMS or e['parche'] == usados[-1]['parche']:
+            usados.append(e)
+            n += e['partidas']
+    if n < ITEMS:
+        return None
+    juega = que_juega(sumar_rivales(juntar(usados, 'lineas')))
+    r = {}
+    for l, cs in juntar(usados, 'items').items():
+        for c, xs in cs.items():
+            total = xs.pop('0')[0]
+            if (l, c) in juega and total >= CRUCE:
+                r.setdefault(l, {})[c] = [total, {i: k for i, (k, _) in sorted(xs.items(), key=lambda x: -x[1][0]) if k >= PARTE * total}]
+    return {'origen': f'{miles(n)} partidas clasificatorias de LAS, Norteamérica y Corea (Esmeralda o más), {en_parches(usados)}',
+            'items': r}
+
+
+def publicar_items():
+    estados = [cargar(r, a.stem) for r in REGIONES for a in (AQUI / 'estado' / r).glob('*.json')]
+    if datos := armar_items(estados):
+        escribir(AQUI / 'publico' / 'items.json', datos, separators=(',', ':'))
+    print('Ítems:', f"{sum(map(len, datos['items'].values()))} campeones por línea" if datos else f'faltan partidas para {miles(ITEMS)}')
 
 
 def escribir(ruta, datos, **formato):
@@ -180,6 +226,17 @@ def cargar(region, p):
     except FileNotFoundError:
         e = {'parche': p, 'partidas': 0, 'vistos': [], 'lineas': {}, 'duos': {}, 'items': {}}
     e['vistos'] = set(e['vistos'])
+    # shortcut: lo juntado hasta el 2-ene-2027 (16.24) no dice la línea de los ítems; se salva el de quien juega una sola.
+    # Quitar cuando ese parche salga de estado/.
+    if set(e['items']) - set(LINEAS):
+        viejos, e['items'] = e['items'], {}
+        totales = sumar_rivales(e['lineas'])
+        juega = que_juega(totales)
+        for c, xs in viejos.items():
+            suyas = [l for l in LINEAS if (l, c) in juega]
+            if len(suyas) == 1:
+                todas = [sum(cs[c][i] for cs in totales.values() if c in cs) for i in (0, 1)]
+                e['items'].setdefault(suyas[0], {})[c] = {'0': todas, **xs}
     return e
 
 
@@ -338,4 +395,4 @@ def main(grupo):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    publicar_items() if sys.argv[1] == 'items' else main(sys.argv[1])
