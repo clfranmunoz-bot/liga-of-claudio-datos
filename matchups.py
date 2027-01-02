@@ -275,11 +275,11 @@ class Limitador:
         self.hechas.append(self.reloj())
 
 
-def pedir(url, lim=None):
+def pedir(url, lim=None, **extra):
     """GET de JSON. Con limitador es la API de Riot y lleva la clave (solo en la
     cabecera: el log de un repo público lo ve cualquiera). 401/403 cortan todo; cualquier
-    otra falla tras 5 intentos, o pasado el TOPE, -> None (quien llama lo salta)."""
-    cabeceras = {'User-Agent': 'loc-datos'}
+    otra falla tras 5 intentos, o pasado el TOPE, -> None (quien llama lo salta). [extra]: más cabeceras."""
+    cabeceras = {'User-Agent': 'loc-datos', **extra}
     if lim:
         cabeceras['X-Riot-Token'] = os.environ['RIOT_API_KEY'].strip()  # sin el salto de línea pegado
     for _ in range(5):

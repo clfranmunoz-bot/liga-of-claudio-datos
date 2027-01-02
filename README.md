@@ -10,6 +10,7 @@ Solo Python estándar. Pruebas: `python3 -m unittest`.
 | `publico/las`, `publico/na` | LAS, Norteamérica | API de Riot (`matchups.py americas`) | dos veces al día |
 | `publico/kr` | Corea | API de Riot (`matchups.py asia`) | dos veces al día |
 | `publico/items.json` | LAS, Norteamérica y Corea juntas | lo que dejan los dos anteriores (`matchups.py items`) | al final de cada pasada |
+| `videos.json`, en la rama `videos` | partidas de las ligas y videos de streamers | API de YouTube (`videos.py`) | cada 3 horas |
 | `publico/cn` | China | lo que publica a diario [101.qq.com](https://101.qq.com), de Tencent (`china.py`) | en pausa |
 
 - `matchups.json`: `{origen, parche, partidas, totales: {TOP: {campeón: [partidas, victorias]}}, lineas: {TOP: {campeón: {rival: […]}}}, duos: {'TOP-JUNGLE': {top: {jungla: […]}}}}`. Campeón = `key` numérico de Data Dragon.
@@ -20,6 +21,14 @@ Solo Python estándar. Pruebas: `python3 -m unittest`.
 - **China está en pausa desde el 1-ene-2027:** las políticas de Riot prohíben sacar datos de direcciones sin documentar. Se le preguntó a Riot en la solicitud de la clave; sin su permiso no se reactiva.
 - China publica solo los cinco rivales que más le ganan y los cinco a los que más les gana cada campeón. Con los que salen desde el otro lado quedan unos 14 por campeón.
 - Los conteos crudos y los ids de las partidas ya vistas van en las ramas `estado-americas` y `estado-asia`, de un solo commit que se reemplaza. No se guarda ningún jugador.
+
+- `videos.json`: `{dia, partidas: […], streamers: […]}`, cada uno `{titulo, detalle, canal, idioma, fecha, videos: [[nombre, id de YouTube]]}`. Para sumar o quitar un canal: `LIGAS` y `STREAMERS` en `videos.py`. Su rama es de un solo commit que se reemplaza: YouTube no deja guardar sus datos más de 30 días.
+
+## Activar los videos
+
+1. En https://console.cloud.google.com: crear un proyecto, activar «YouTube Data API v3» y crear una clave de API, restringida a esa API. Es gratis: 10.000 consultas al día, y esto usa menos de 1.000.
+2. En este repo, el secreto `YOUTUBE_API_KEY`, igual que el de Riot. Nunca en el código, en la app ni en un chat.
+3. Actions → «Videos» → «Run workflow».
 
 ## Activar LAS, Norteamérica y Corea
 
