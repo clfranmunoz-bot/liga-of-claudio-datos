@@ -8,12 +8,13 @@ Solo Python estándar. Pruebas: `python3 -m unittest`.
 |---|---|---|---|
 | `publico/las`, `publico/na` | LAS, Norteamérica | API de Riot (`matchups.py americas`) | dos veces al día |
 | `publico/kr` | Corea | API de Riot (`matchups.py asia`) | dos veces al día |
-| `publico/cn` | China | lo que publica a diario [101.qq.com](https://101.qq.com), de Tencent (`china.py`) | una vez al día |
+| `publico/cn` | China | lo que publica a diario [101.qq.com](https://101.qq.com), de Tencent (`china.py`) | en pausa |
 
 - `matchups.json`: `{origen, parche, partidas, totales: {TOP: {campeón: [partidas, victorias]}}, lineas: {TOP: {campeón: {rival: […]}}}, duos: {'TOP-JUNGLE': {top: {jungla: […]}}}}`. Campeón = `key` numérico de Data Dragon.
 - `ultimo.json`: `{parche, partidas, archivo, generado}`, para saber si hay algo nuevo sin bajar el resto.
 - Solo van cruces con 100 partidas o más, dúos con 200, y las líneas donde el campeón juega 1 de cada 10 de sus partidas.
 - LAS, Norteamérica y Corea se publican al juntar 90.000 partidas. Si el parche nuevo no las tiene, se le suman los anteriores (hasta tres). Mientras tanto la app muestra las de Europa.
+- **China está en pausa desde el 1-ene-2027:** las políticas de Riot prohíben sacar datos de direcciones sin documentar. Se le preguntó a Riot en la solicitud de la clave; sin su permiso no se reactiva.
 - China publica solo los cinco rivales que más le ganan y los cinco a los que más les gana cada campeón. Con los que salen desde el otro lado quedan unos 14 por campeón.
 - Los conteos crudos y los ids de las partidas ya vistas van en las ramas `estado-americas` y `estado-asia`, de un solo commit que se reemplaza. No se guarda ningún jugador.
 
