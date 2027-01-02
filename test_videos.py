@@ -106,6 +106,15 @@ class Proceso(unittest.TestCase):
         self.assertEqual(ids, ['n', 'v', 'borrado'])
         self.assertEqual([p['videos'] for p in datos['partidas']], [[['Completa', 'n']], [['Completa', 'v']]])
 
+    def test_si_un_canal_falla_sus_videos_siguen(self):
+        # LOC olvida el minuto de los que salen de la lista.
+        v_ = video('v', WERLYB, 'Lee Sin top', duracion='PT20M')
+        antes = {'partidas': [], 'streamers': [{'videos': [['Completo', 'v']]}]}
+        otro = video('o', list(v.STREAMERS)[1], 'Otro', duracion='PT20M')
+        datos, _ = self.correr(lambda r, a: {'items': [x for x in (v_, otro) if x['id'] in a['id'].split(',')]} if r == 'videos'
+                               else None if a['playlistId'] == 'UU' + WERLYB[2:] else {'items': [{'contentDetails': {'videoId': 'o'}}]}, antes)
+        self.assertEqual({x['canal'] for x in datos['streamers']}, {'Werlyb', 'Caedrel'})
+
     def test_si_falla_queda_lo_publicado(self):
         antes = {'partidas': [{'videos': [['Completa', 'v']]}], 'streamers': []}
         error, quedo = self.correr(lambda r, a: None, antes)
