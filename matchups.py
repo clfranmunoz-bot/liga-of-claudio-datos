@@ -36,7 +36,7 @@ CRUCE, DUO, PARTE = 100, 200, 0.1
 # Clave personal: 20 por segundo y 100 cada 2 minutos, con margen. 9 cada 10 s reparte
 # las 90 de los 2 min en vez de soltarlas en ráfaga (league-v4 tiene límites propios más bajos).
 LIMITES = ((18, 1), (9, 10), (90, 120))
-TOPE = 5.5 * 3600  # un job de Actions muere a las 6 h
+TOPE = float(os.environ.get('MINUTOS') or 330) * 60  # un job de Actions muere a las 6 h
 INICIO = time.monotonic()
 DIAS = 14  # un parche dura unas dos semanas
 POR_JUGADOR = 20  # últimas partidas por jugador: más jugadores distintos por día
