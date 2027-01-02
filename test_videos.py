@@ -11,11 +11,13 @@ from unittest import mock
 import videos as v
 
 LATAM, LACE, LCK, LEC, LCS, LPL, LOLE, CBLOL = v.LIGAS
-WERLYB = next(iter(v.STREAMERS))
+WERLYB, CAEDREL, *_ = v.STREAMERS
+OTRO = 'UC' + 'x' * 22
 
 
-def video(id_, canal, titulo, fecha='2026-11-15', duracion='PT50M', vivo='none', embebe=True, **contenido):
-    return {'id': id_, 'snippet': {'channelId': canal, 'title': titulo, 'publishedAt': f'{fecha}T10:00:00Z', 'liveBroadcastContent': vivo},
+def video(id_, canal, titulo, fecha='2026-11-15', duracion='PT50M', vivo='none', embebe=True, nombre='Werlyb', habla=None, **contenido):
+    return {'id': id_, 'snippet': {'channelId': canal, 'title': titulo, 'publishedAt': f'{fecha}T10:00:00Z', 'liveBroadcastContent': vivo,
+                                    'channelTitle': nombre, **({'defaultAudioLanguage': habla} if habla else {})},
             'contentDetails': {'duration': duracion, **contenido}, 'status': {'embeddable': embebe}}
 
 
@@ -78,24 +80,32 @@ class Armar(unittest.TestCase):
         self.assertEqual(len(partidas(video('a', LATAM, t, duracion='PT5H3M', regionRestriction={'blocked': ['KR']}))), 1)
 
     def test_streamers(self):
-        s = v.armar([video(f'{i}', WERLYB, f'Video {i}', f'2026-12-{i:02}', 'PT12M') for i in range(1, 21)] + [video('s', WERLYB, 'Corto', '2026-12-30', 'PT2M59S')], '2027-01-02')['streamers']
+        s = v.armar([video(f'{i}', WERLYB, f'Video {i}', f'2026-12-{i:02}', 'PT12M', habla=(None, 'es-419', 'es')[i % 3]) for i in range(1, 21)] + [video('s', WERLYB, 'Corto', '2026-12-30', 'PT2M59S')], '2027-01-02')['streamers']
         self.assertEqual(len(s), v.POR_STREAMER)
         self.assertEqual((s[0]['titulo'], s[0]['canal'], s[0]['idioma'], s[0]['videos']), ('Video 20', 'Werlyb', 'español', [['Completo', '20']]))
+        # La app no acepta que falte el idioma: si YouTube no lo dice, va vacío.
+        self.assertEqual(v.armar([video('a', WERLYB, 'Video')], '2027-01-02')['streamers'][0]['idioma'], '')
 
 
 class Proceso(unittest.TestCase):
-    def correr(self, respuestas, antes=None):
+    def correr(self, respuestas, antes=None, solicitudes=(), elegidos=None):
         """respuestas: función(recurso, args) -> lo que dice YouTube. Devuelve (lo publicado, ids consultados)."""
         with tempfile.TemporaryDirectory() as t, mock.patch.object(v.m, 'AQUI', Path(t)), mock.patch.object(v, 'api', lambda r, **a: pedidos.append((r, a)) or respuestas(r, a)):
             pedidos = []
             ruta = Path(t) / 'videos' / 'videos.json'
             if antes:
                 v.m.escribir(ruta, antes)
+            if elegidos is not None:
+                v.m.escribir(ruta.with_name('streamers.json'), elegidos)
+            v.m.escribir(Path(t) / 'solicitudes.json', [{'number': n, 'title': x} for n, x in solicitudes])
+            self.respuestas = self.elegidos = None
             try:
                 with contextlib.redirect_stdout(io.StringIO()):  # GitHub mostraría sus avisos como reales
                     v.main()
             except SystemExit as e:
                 return str(e), json.loads(ruta.read_text(encoding='utf-8')) if ruta.exists() else None
+            self.elegidos = json.loads(ruta.with_name('streamers.json').read_text(encoding='utf-8'))
+            self.respuestas = dict(x.split('\t') for x in (Path(t) / 'respuestas.tsv').read_text(encoding='utf-8').splitlines())
             return json.loads(ruta.read_text(encoding='utf-8')), [i for r, a in pedidos if r == 'videos' for i in a['id'].split(',')]
 
     def test_lo_publicado_se_refresca_y_lo_borrado_de_youtube_desaparece(self):
@@ -110,10 +120,51 @@ class Proceso(unittest.TestCase):
         # LOC olvida el minuto de los que salen de la lista.
         v_ = video('v', WERLYB, 'Lee Sin top', duracion='PT20M')
         antes = {'partidas': [], 'streamers': [{'videos': [['Completo', 'v']]}]}
-        otro = video('o', list(v.STREAMERS)[1], 'Otro', duracion='PT20M')
+        otro = video('o', CAEDREL, 'Otro', duracion='PT20M', nombre='Caedrel')
         datos, _ = self.correr(lambda r, a: {'items': [x for x in (v_, otro) if x['id'] in a['id'].split(',')]} if r == 'videos'
                                else None if a['playlistId'] == 'UU' + WERLYB[2:] else {'items': [{'contentDetails': {'videoId': 'o'}}]}, antes)
         self.assertEqual({x['canal'] for x in datos['streamers']}, {'Werlyb', 'Caedrel'})
+
+    def youtube(self, recurso, args):
+        """Werlyb, Caedrel y «Otro», cada uno con un video; «Vacío», sin ninguno que sirva."""
+        vacio = 'UC' + 'v' * 22
+        todos = {c: video(c[-3:], c, 'Video', duracion=dura, nombre=nombre) for c, nombre, dura in (
+            (WERLYB, 'Werlyb', 'PT20M'), (CAEDREL, 'Caedrel', 'PT20M'), (OTRO, 'Otro | LoL', 'PT20M'), (vacio, 'Vacío', 'PT1M'))}
+        if recurso == 'channels':
+            hay = {'otro.lol': OTRO, OTRO: OTRO, 'vacio': vacio, 'lec': LEC}.get(args.get('forHandle') or args['id'])
+            return {'items': [{'id': hay}]} if hay else {}  # sin resultados, YouTube no manda «items»
+        if recurso == 'playlistItems':
+            return {'items': [{'contentDetails': {'videoId': x['id']}} for c, x in todos.items() if args['playlistId'] == 'UU' + c[2:]]}
+        return {'items': [x for x in todos.values() if x['id'] in args['id'].split(',')]}
+
+    def test_agregar_y_quitar_desde_loc(self):
+        datos, _ = self.correr(self.youtube, solicitudes=[(9, 'Quitar streamer: Caedrel'), (7, 'Agregar streamer: otro.lol')])
+        self.assertEqual({x['canal'] for x in datos['streamers']}, {'Werlyb', 'Otro | LoL'})
+        self.assertEqual(self.elegidos, [c for c in v.STREAMERS if c != CAEDREL] + [OTRO])
+        self.assertEqual({n: r[:5] for n, r in self.respuestas.items()}, {'7': 'Listo', '9': 'Listo'})
+        # Dos veces el mismo, con @ o por su id, no lo repite; y en el orden en que se pidió.
+        self.correr(self.youtube, solicitudes=[(1, 'Agregar streamer: @otro.lol'), (2, f'Agregar streamer: {OTRO}')], elegidos=[WERLYB])
+        self.assertEqual(self.elegidos, [WERLYB, OTRO])
+        self.correr(self.youtube, solicitudes=[(2, 'Agregar streamer: otro.lol'), (1, 'Quitar streamer: Otro | LoL')], elegidos=[WERLYB, OTRO])
+        self.assertEqual(self.elegidos, [WERLYB, OTRO])
+        # Sin ninguno no vuelven los del comienzo.
+        antes = {'partidas': [], 'streamers': []}
+        self.correr(self.youtube, antes, solicitudes=[(1, 'Quitar streamer: Werlyb'), (2, 'Agregar streamer: otro.lol')], elegidos=[WERLYB])
+        self.assertEqual(self.elegidos, [OTRO])
+
+    def test_lo_que_no_se_puede_agregar_se_explica(self):
+        self.correr(self.youtube, solicitudes=[(1, 'Agregar streamer: nadie'), (2, 'Agregar streamer: vacio'), (3, 'Agregar streamer: lec'), (4, 'Quitar streamer: Nadie')])
+        self.assertEqual(self.elegidos, v.STREAMERS)
+        for n, dice in (('1', 'No encontré'), ('2', 'no tiene videos'), ('3', 'Partidas'), ('4', 'no está')):
+            self.assertIn(dice, self.respuestas[n])
+
+    def test_otra_cosa_no_es_una_solicitud(self):
+        self.correr(self.youtube, solicitudes=[(1, 'La app se cierra'), (2, 'Agregar streamer: a&key=b'), (3, 'Agregar streamer: $(id)'), (4, 'Agregar streamer: ')])
+        self.assertEqual((self.respuestas, self.elegidos), ({}, v.STREAMERS))
+
+    def test_si_falla_no_se_responde_ni_cambia_la_lista(self):
+        self.correr(lambda r, a: None if r == 'videos' else self.youtube(r, a), solicitudes=[(1, 'Agregar streamer: otro.lol')])
+        self.assertEqual((self.respuestas, self.elegidos), (None, None))
 
     def test_si_falla_queda_lo_publicado(self):
         antes = {'partidas': [{'videos': [['Completa', 'v']]}], 'streamers': []}

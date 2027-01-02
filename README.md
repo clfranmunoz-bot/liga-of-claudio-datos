@@ -22,7 +22,7 @@ Solo Python estándar. Pruebas: `python3 -m unittest`.
 - China publica solo los cinco rivales que más le ganan y los cinco a los que más les gana cada campeón. Con los que salen desde el otro lado quedan unos 14 por campeón.
 - Los conteos crudos y los ids de las partidas ya vistas van en las ramas `estado-americas` y `estado-asia`, de un solo commit que se reemplaza. No se guarda ningún jugador.
 
-- `videos.json`: `{dia, partidas: […], streamers: […]}`, cada uno `{titulo, detalle, canal, idioma, fecha, videos: [[nombre, id de YouTube]]}`. Para sumar o quitar un canal: `LIGAS` y `STREAMERS` en `videos.py`. Su rama es de un solo commit que se reemplaza: YouTube no deja guardar sus datos más de 30 días.
+- `videos.json`: `{dia, partidas: […], streamers: […]}`, cada uno `{titulo, detalle, canal, idioma, fecha, videos: [[nombre, id de YouTube]]}`. Para sumar o quitar una liga: `LIGAS` en `videos.py`. Los streamers se agregan y se quitan desde LOC, que abre una solicitud (issue) acá con el título `Agregar streamer: nombre` o `Quitar streamer: nombre`; «Videos» la atiende, responde y la cierra. Solo valen las del dueño del repositorio. La lista queda en `streamers.json`, en la misma rama. Su rama es de un solo commit que se reemplaza: YouTube no deja guardar sus datos más de 30 días.
 
 ## Activar los videos
 

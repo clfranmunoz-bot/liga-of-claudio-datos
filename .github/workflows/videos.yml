@@ -1,18 +1,23 @@
-# Cada tres horas busca partidas y videos nuevos con la API oficial de YouTube.
+# Cada tres horas busca partidas y videos nuevos con la API oficial de YouTube. También cuando se pide desde LOC
+# agregar o quitar un streamer: LOC abre una solicitud (issue) y acá se atiende, se responde y se cierra.
 name: Videos
 
 on:
   schedule:
     - cron: '43 1-23/3 * * *'
   workflow_dispatch:
+  issues:
+    types: [opened]
 
 permissions:
   contents: write
-
-concurrency: videos
+  issues: write
 
 jobs:
   videos:
+    # El repo es público: solo valen las solicitudes del dueño.
+    if: github.event_name != 'issues' || github.event.issue.user.login == github.repository_owner
+    concurrency: videos
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -22,6 +27,10 @@ jobs:
           ref: videos
           path: videos
       - run: python3 -B -m unittest
+      # Todas las abiertas y no solo la que lo hizo partir: si se piden varias seguidas, GitHub junta los trabajos.
+      - run: gh issue list --state open --author "$GITHUB_REPOSITORY_OWNER" --limit 100 --json number,title > solicitudes.json
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: python3 -B videos.py
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
@@ -30,5 +39,8 @@ jobs:
           git config --global user.name 'github-actions[bot]'
           git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
           cd videos
-          git add videos.json
+          git add videos.json streamers.json
           git diff --cached --quiet || { git commit -q --amend -m 'Videos' && git push -q --force origin HEAD:videos; }
+      - run: while IFS=$'\t' read -r numero respuesta; do gh issue close "$numero" --comment "$respuesta"; done < respuestas.tsv
+        env:
+          GH_TOKEN: ${{ github.token }}
