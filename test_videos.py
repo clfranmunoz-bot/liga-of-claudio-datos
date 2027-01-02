@@ -1,4 +1,6 @@
 """Pruebas sin red, con títulos reales de cada canal (enero de 2027)."""
+import contextlib
+import io
 import json
 import os
 import tempfile
@@ -32,7 +34,7 @@ class Titulos(unittest.TestCase):
             (LEC, 'MKOI vs G2 | 2026 LEC Summer Finals', ('MKOI vs G2', '2026 LEC Summer Finals')),
             (LCS, 'LCS Promotion Tournament | DSG vs MU | Grand Finals | Bo5', ('DSG vs MU', 'LCS Promotion Tournament · Grand Finals')),
             (LPL, 'Demacia Cup Global Invitational 2026 | Grand Finals: BFX vs WE | !casters !production', ('BFX vs WE', 'Demacia Cup Global Invitational 2026 · Grand Finals')),
-            (CBLOL, 'LOS (LOS) x (TLAW) Team Liquid Alienware | Worlds 2026 | Fase Suíça', ('LOS vs Team Liquid Alienware', 'Worlds 2026 · Fase Suíça')),
+            (CBLOL, 'LOS (LOS) x (TLAW) Team Liquid Alienware | Worlds 2026 | Fase Suíça', ('LOS vs TLAW', 'Worlds 2026 · Fase Suíça')),
             (CBLOL, 'GEN x BLG | Worlds 2026 | Fase Eliminatória - Final (Md5)', ('GEN vs BLG', 'Worlds 2026 · Fase Eliminatória - Final')),
         ):
             with self.subTest(titulo):
@@ -64,6 +66,7 @@ class Armar(unittest.TestCase):
         ps = partidas(video('p', CBLOL, 'BLG x GEN | Worlds 2026 | Final (Md5)'), video('i', LOLE, 'GEN vs BLG | WORLDS 2026 | Finals', '2026-11-16'),
                       video('e', LATAM, 'GEN vs BLG | WORLDS 2026 | GRAN FINAL'), video('otra', CBLOL, 'GEN x BLG | MSI 2026 | Final', '2026-07-12'))
         self.assertEqual([(p['canal'], p['videos'][0][1]) for p in ps], [('LoL Esports LATAM', 'e'), ('CBLOL', 'otra')])
+        self.assertEqual(len(partidas(video('s', LATAM, 'TLAW vs LOS | WORLDS 2026'), video('c', CBLOL, 'LOS (LOS) x (TLAW) Team Liquid Alienware | Worlds 2026'))), 1)
 
     def test_solo_lo_que_se_puede_ver(self):
         t = 'GEN vs BLG | WORLDS 2026'
@@ -89,7 +92,8 @@ class Proceso(unittest.TestCase):
             if antes:
                 v.m.escribir(ruta, antes)
             try:
-                v.main()
+                with contextlib.redirect_stdout(io.StringIO()):  # GitHub mostraría sus avisos como reales
+                    v.main()
             except SystemExit as e:
                 return str(e), json.loads(ruta.read_text(encoding='utf-8')) if ruta.exists() else None
             return json.loads(ruta.read_text(encoding='utf-8')), [i for r, a in pedidos if r == 'videos' for i in a['id'].split(',')]

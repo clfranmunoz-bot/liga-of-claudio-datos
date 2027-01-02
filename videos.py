@@ -38,6 +38,8 @@ PAGINAS = 4  # de a 50: las ligas suben muchos videos cortos entre partida y par
 
 EQUIPOS = re.compile(r'(?:([^:]+):\s*)?(\S.*?)\s+(?:vs\.?|x)\s+(\S.*)', re.I)
 JUEGO = re.compile(r'(?:juego|game|jogo|partida)\s*(\d)', re.I)
+# CBLOL: 'LOS (LOS) x (TLAW) Team Liquid Alienware'. Con la sigla se reconoce la misma serie en otro canal.
+SIGLAS = re.compile(r'.*\(([A-Z0-9]{2,5})\)\s*(x|vs\.?)\s*\(([A-Z0-9]{2,5})\).*', re.I)
 RESUMEN = re.compile(r'highlight|resumen|melhores|vertical|recap', re.I)
 SOBRA = re.compile(r'(?:bo|md)\s*\d|(?:d[ií]a|day)\s*\d+|d\d+ s\d+|!.*|', re.I)
 
@@ -62,7 +64,7 @@ def leer_titulo(titulo):
         return None
     equipos, juego, resto = None, 0, []
     for p in titulo.split('|'):
-        p = re.sub(r'^[^\w!]+', '', re.sub(r'\([^)]*\)', '', p)).strip()
+        p = re.sub(r'^[^\w!]+', '', re.sub(r'\([^)]*\)', '', SIGLAS.sub(r'\1 \2 \3', p))).strip()
         p = re.sub(r'\s+', ' ', p)
         if j := JUEGO.fullmatch(p):
             juego = int(j[1])
