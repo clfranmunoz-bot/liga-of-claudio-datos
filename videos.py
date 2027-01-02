@@ -3,7 +3,7 @@ Salen de la API oficial de YouTube (https://developers.google.com/youtube/v3): s
 sitio ni sus listas RSS con un programa. Los títulos se ordenan acá, para arreglarlos sin publicar otra app.
 Los streamers se eligen desde LOC, que abre una solicitud (issue) de GitHub: «Agregar streamer: nombre».
 
-Uso: YOUTUBE_API_KEY=… python3 videos.py   (solo biblioteca estándar; unas 80 de las 10.000 consultas diarias gratis)
+Uso: YOUTUBE_API_KEY=… python3 videos.py   (solo biblioteca estándar; con 50 streamers, unas 180 de las 10.000 consultas diarias gratis cada vez)
 """
 import json
 import os
@@ -29,7 +29,7 @@ LIGAS = {
 }
 # Werlyb, Caedrel, Thebausffs y Doublelift: los del comienzo. Después manda streamers.json, en la rama de los videos.
 STREAMERS = ['UCs4tgNAXxQd_EZaPnOhtrpw', 'UCOFiUtKui6-x4T-J7_DgCag', 'UCu7ODDeIZ4x1rJwM1LCVL8w', 'UCrPCP1oaOr0AEs2JdxzfOFA']
-IDIOMAS = {'es': 'español', 'en': 'inglés', 'pt': 'portugués', 'fr': 'francés', 'de': 'alemán', 'ko': 'coreano', 'zh': 'chino'}
+IDIOMAS = {'es': 'español', 'en': 'inglés', 'pt': 'portugués', 'fr': 'francés', 'de': 'alemán', 'ko': 'coreano', 'ja': 'japonés', 'zh': 'chino', 'vi': 'vietnamita'}
 PAIS = 'CL'
 PARTIDA, CORTO = 20 * 60, 3 * 60  # una partida dura más; los videos verticales llegan a 3 minutos
 PARTIDAS, POR_STREAMER = 40, 15
@@ -88,15 +88,15 @@ def armar(videos, hoy, elegidos=STREAMERS):
     """videos: los de videos.list -> lo que lee la app, de lo más nuevo a lo más viejo."""
     videos = sorted({v['id']: v for v in videos}.values(), key=lambda v: v['snippet']['publishedAt'], reverse=True)
     series, streamers = {}, []
-    # No todos los videos dicen en qué idioma hablan: el que más usa el canal.
+    # El que más usa el canal: no todos los videos dicen en qué idioma hablan, y algunos solo en cuál va el título.
     hablados = {}
     for v in videos:
-        if idioma := IDIOMAS.get(v['snippet'].get('defaultAudioLanguage', '')[:2]):
+        if idioma := next((IDIOMAS[x] for k in ('defaultAudioLanguage', 'defaultLanguage') if (x := v['snippet'].get(k, '')[:2]) in IDIOMAS), None):
             hablados.setdefault(v['snippet']['channelId'], Counter())[idioma] += 1
     for v in videos:
         canal, titulo, fecha = (v['snippet'][x] for x in ('channelId', 'title', 'publishedAt'))
         if canal in elegidos and sirve(v, CORTO):
-            nombre, idioma = v['snippet']['channelTitle'], hablados[canal].most_common(1)[0][0] if canal in hablados else ''
+            nombre, idioma = v['snippet']['channelTitle'].strip(), hablados[canal].most_common(1)[0][0] if canal in hablados else ''
             if sum(x['canal'] == nombre for x in streamers) < POR_STREAMER:
                 streamers.append({'titulo': titulo, 'detalle': '', 'canal': nombre, 'idioma': idioma, 'fecha': fecha[:10], 'videos': [['Completo', v['id']]]})
         elif canal in LIGAS and sirve(v, PARTIDA) and (leido := leer_titulo(titulo)):
@@ -149,7 +149,7 @@ def buscar(quien):
 
 def atender(solicitudes, hallados, elegidos, videos):
     """Cambia [elegidos] según lo pedido, en el orden en que se pidió. Devuelve {número: respuesta}."""
-    nombres = {v['snippet']['channelId']: v['snippet']['channelTitle'] for v in videos}
+    nombres = {v['snippet']['channelId']: v['snippet']['channelTitle'].strip() for v in videos}
     respuestas = {}
     for n, accion, quien in solicitudes:
         if accion == 'Agregar':

@@ -15,9 +15,9 @@ WERLYB, CAEDREL, *_ = v.STREAMERS
 OTRO = 'UC' + 'x' * 22
 
 
-def video(id_, canal, titulo, fecha='2026-11-15', duracion='PT50M', vivo='none', embebe=True, nombre='Werlyb', habla=None, **contenido):
+def video(id_, canal, titulo, fecha='2026-11-15', duracion='PT50M', vivo='none', embebe=True, nombre='Werlyb', habla=None, escribe=None, **contenido):
     return {'id': id_, 'snippet': {'channelId': canal, 'title': titulo, 'publishedAt': f'{fecha}T10:00:00Z', 'liveBroadcastContent': vivo,
-                                    'channelTitle': nombre, **({'defaultAudioLanguage': habla} if habla else {})},
+                                    'channelTitle': nombre, **({'defaultAudioLanguage': habla} if habla else {}), **({'defaultLanguage': escribe} if escribe else {})},
             'contentDetails': {'duration': duracion, **contenido}, 'status': {'embeddable': embebe}}
 
 
@@ -85,6 +85,9 @@ class Armar(unittest.TestCase):
         self.assertEqual((s[0]['titulo'], s[0]['canal'], s[0]['idioma'], s[0]['videos']), ('Video 20', 'Werlyb', 'español', [['Completo', '20']]))
         # La app no acepta que falte el idioma: si YouTube no lo dice, va vacío.
         self.assertEqual(v.armar([video('a', WERLYB, 'Video')], '2027-01-02')['streamers'][0]['idioma'], '')
+        # Si no dice en cuál habla (zxx es «sin palabras»), en cuál escribe.
+        self.assertEqual([v.armar([video('a', WERLYB, 'Video', habla=h, escribe=e)], '2027-01-02')['streamers'][0]['idioma'] for h, e in (('zxx', 'es'), (None, 'es'), ('ja', 'en'))],
+                         ['español', 'español', 'japonés'])
 
 
 class Proceso(unittest.TestCase):
@@ -126,10 +129,10 @@ class Proceso(unittest.TestCase):
         self.assertEqual({x['canal'] for x in datos['streamers']}, {'Werlyb', 'Caedrel'})
 
     def youtube(self, recurso, args):
-        """Werlyb, Caedrel y «Otro», cada uno con un video; «Vacío», sin ninguno que sirva."""
+        """Werlyb, Caedrel y «Otro», cada uno con un video; «Vacío», sin ninguno que sirva. El espacio al final existe: «Doaenel »."""
         vacio = 'UC' + 'v' * 22
         todos = {c: video(c[-3:], c, 'Video', duracion=dura, nombre=nombre) for c, nombre, dura in (
-            (WERLYB, 'Werlyb', 'PT20M'), (CAEDREL, 'Caedrel', 'PT20M'), (OTRO, 'Otro | LoL', 'PT20M'), (vacio, 'Vacío', 'PT1M'))}
+            (WERLYB, 'Werlyb', 'PT20M'), (CAEDREL, 'Caedrel', 'PT20M'), (OTRO, 'Otro | LoL ', 'PT20M'), (vacio, 'Vacío', 'PT1M'))}
         if recurso == 'channels':
             hay = {'otro.lol': OTRO, OTRO: OTRO, 'vacio': vacio, 'lec': LEC}.get(args.get('forHandle') or args['id'])
             return {'items': [{'id': hay}]} if hay else {}  # sin resultados, YouTube no manda «items»
