@@ -159,7 +159,7 @@ def atender(solicitudes, hallados, elegidos, videos):
             elif c in LIGAS:
                 r = 'Ese canal ya sale en Partidas.'
             elif not any(v['snippet']['channelId'] == c and sirve(v, CORTO) for v in videos):
-                r = 'Encontré el canal, pero no tiene videos que LOC pueda mostrar.'
+                r = 'Encontré un canal con ese nombre, pero no tiene videos que LOC pueda mostrar. Puede ser de otra persona: abre en YouTube el del streamer y pega su enlace en LOC.'
             else:
                 if c not in elegidos:
                     elegidos.append(c)
